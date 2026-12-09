@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { getMainDb } = require('../config/db');
 
 const NoteSchema = new mongoose.Schema({
   title: {
@@ -40,4 +41,4 @@ const NoteSchema = new mongoose.Schema({
   }
 });
 
-module.exports = mongoose.model('Note', NoteSchema);
+module.exports = getMainDb().model('Note', NoteSchema);

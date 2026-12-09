@@ -176,7 +176,7 @@ router.get('/payment-stats', protect, admin, async (req, res) => {
 router.get('/project-progress', protect, admin, async (req, res) => {
   try {
     const projects = await Project.find({})
-      .populate('client', 'name')
+      .populate({ path: 'client', select: 'name', model: User })
       .sort({ updatedAt: -1 });
 
     const progressList = projects.map(p => ({

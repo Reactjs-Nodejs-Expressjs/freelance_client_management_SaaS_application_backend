@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { getLogsDb } = require('../config/db');
 
 const NotificationSchema = new mongoose.Schema({
   user: {
@@ -29,4 +30,4 @@ const NotificationSchema = new mongoose.Schema({
   }
 });
 
-module.exports = mongoose.model('Notification', NotificationSchema);
+module.exports = getLogsDb().model('Notification', NotificationSchema);

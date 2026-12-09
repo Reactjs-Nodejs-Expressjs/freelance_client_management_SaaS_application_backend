@@ -9,6 +9,7 @@ const multer = require('multer');
 const { protect } = require('./middleware/auth');
 
 // Load environment variables
+dotenv.config({ path: path.join(__dirname, '.env') });
 dotenv.config();
 const backendUrl = process.env.BACKEND_URL || 'http://localhost:5000';
 
@@ -50,7 +51,7 @@ app.use('/api', async (req, res, next) => {
   }
   if (mongoose.connection.readyState !== 1) {
     return res.status(503).json({
-      error: 'Database connection unavailable. Please verify MONGO_URI and MongoDB network access.'
+      error: 'Database connection unavailable. Please verify MONGODB_URI and MongoDB network access.'
     });
   }
   return next();

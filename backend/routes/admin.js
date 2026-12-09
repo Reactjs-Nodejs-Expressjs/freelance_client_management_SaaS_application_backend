@@ -98,7 +98,7 @@ router.get('/projects', protect, admin, async (req, res) => {
   try {
     const limit = parseInt(req.query.limit) || 100;
     const projects = await Project.find({})
-      .populate('client', 'name email company')
+      .populate({ path: 'client', select: 'name email company', model: User })
       .sort({ createdAt: -1 })
       .limit(limit);
 
@@ -170,8 +170,8 @@ router.post('/projects', protect, admin, async (req, res) => {
 router.get('/projects/:id', protect, async (req, res) => {
   try {
     const project = await Project.findById(req.params.id)
-      .populate('client', 'name email company phone')
-      .populate('messages.sender', 'name role');
+      .populate({ path: 'client', select: 'name email company phone', model: User })
+      .populate({ path: 'messages.sender', select: 'name role', model: User });
 
     if (!project) {
       return res.status(404).json({ error: 'Project not found' });
@@ -426,8 +426,8 @@ router.post('/projects/:id/messages', protect, async (req, res) => {
 
     // Populate and return project
     const updatedProject = await Project.findById(req.params.id)
-      .populate('client', 'name email company phone')
-      .populate('messages.sender', 'name role');
+      .populate({ path: 'client', select: 'name email company phone', model: User })
+      .populate({ path: 'messages.sender', select: 'name role', model: User });
 
     return res.json(updatedProject);
   } catch (error) {
@@ -492,7 +492,7 @@ router.post('/payments', protect, admin, async (req, res) => {
       return res.status(400).json({ error: 'Project ID and amount are required' });
     }
 
-    const project = await Project.findById(projectId).populate('client');
+    const project = await Project.findById(projectId).populate({ path: 'client', model: User });
     if (!project) {
       return res.status(404).json({ error: 'Project not found' });
     }

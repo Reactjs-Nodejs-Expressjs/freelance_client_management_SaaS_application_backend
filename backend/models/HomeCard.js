@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { getMainDb } = require('../config/db');
 
 const HomeCardSchema = new mongoose.Schema({
   type: {
@@ -47,4 +48,4 @@ const HomeCardSchema = new mongoose.Schema({
   }
 });
 
-module.exports = mongoose.model('HomeCard', HomeCardSchema);
+module.exports = getMainDb().model('HomeCard', HomeCardSchema);

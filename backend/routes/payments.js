@@ -44,7 +44,7 @@ const generateInvoiceFile = async (paymentId) => {
 
     let clientUser = null;
     if (payment.project) {
-      const project = await Project.findById(payment.project).populate('client');
+      const project = await Project.findById(payment.project).populate({ path: 'client', model: User });
       if (project && project.client) {
         clientUser = project.client;
       }
@@ -592,7 +592,7 @@ const sendInvoiceToChat = async (payment, req, force = false) => {
 
     let clientUser = null;
     if (payment.project) {
-      const project = await Project.findById(payment.project).populate('client');
+      const project = await Project.findById(payment.project).populate({ path: 'client', model: User });
       if (project && project.client) {
         clientUser = project.client;
       }
@@ -634,7 +634,7 @@ const sendInvoiceToChat = async (payment, req, force = false) => {
     payment.invoiceSent = true;
     await payment.save();
 
-    const populatedMsg = await Message.findById(newMsg._id).populate('sender', 'name role');
+    const populatedMsg = await Message.findById(newMsg._id).populate({ path: 'sender', select: 'name role', model: User });
 
     // Notify client via websocket
     const io = req.app.get('socketio');
@@ -827,7 +827,7 @@ router.post('/', protect, admin, async (req, res) => {
       return res.status(400).json({ error: 'Project ID and amount are required' });
     }
 
-    const project = await Project.findById(projectId).populate('client');
+    const project = await Project.findById(projectId).populate({ path: 'client', model: User });
     if (!project) {
       return res.status(404).json({ error: 'Project not found' });
     }
@@ -918,7 +918,7 @@ router.post('/manual', protect, admin, async (req, res) => {
       return res.status(400).json({ error: 'Project, amount, and payment type are required' });
     }
 
-    const project = await Project.findById(projectId).populate('client');
+    const project = await Project.findById(projectId).populate({ path: 'client', model: User });
     if (!project) {
       return res.status(404).json({ error: 'Project not found' });
     }

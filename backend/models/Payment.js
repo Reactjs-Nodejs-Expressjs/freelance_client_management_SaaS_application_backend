@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { getMainDb } = require('../config/db');
 
 const PaymentSchema = new mongoose.Schema({
   project: {
@@ -83,4 +84,4 @@ const PaymentSchema = new mongoose.Schema({
   }
 });
 
-module.exports = mongoose.model('Payment', PaymentSchema);
+module.exports = getMainDb().model('Payment', PaymentSchema);

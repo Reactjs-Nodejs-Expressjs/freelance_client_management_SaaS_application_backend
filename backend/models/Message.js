@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { getMainDb } = require('../config/db');
 
 const MessageSchema = new mongoose.Schema({
   sender: {
@@ -37,4 +38,4 @@ const MessageSchema = new mongoose.Schema({
   }
 });
 
-module.exports = mongoose.model('Message', MessageSchema);
+module.exports = getMainDb().model('Message', MessageSchema);

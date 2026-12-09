@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { getUsersDb } = require('../config/db');
 
 const DeletedClientSchema = new mongoose.Schema({
   originalId: { type: mongoose.Schema.Types.ObjectId, required: true },
@@ -13,4 +14,4 @@ const DeletedClientSchema = new mongoose.Schema({
   deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 });
 
-module.exports = mongoose.model('DeletedClient', DeletedClientSchema);
+module.exports = getUsersDb().model('DeletedClient', DeletedClientSchema);

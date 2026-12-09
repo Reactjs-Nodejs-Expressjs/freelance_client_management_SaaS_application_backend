@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { getMainDb } = require('../config/db');
 
 const FeedbackSchema = new mongoose.Schema({
   project: {
@@ -45,4 +46,4 @@ const FeedbackSchema = new mongoose.Schema({
   }
 });
 
-module.exports = mongoose.model('Feedback', FeedbackSchema);
+module.exports = getMainDb().model('Feedback', FeedbackSchema);

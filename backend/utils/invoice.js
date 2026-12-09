@@ -37,7 +37,7 @@ const generateInvoiceFile = async (paymentId) => {
 
     let clientUser = null;
     if (payment.project) {
-      const project = await Project.findById(payment.project).populate('client');
+      const project = await Project.findById(payment.project).populate({ path: 'client', model: User });
       if (project && project.client) {
         clientUser = project.client;
       }

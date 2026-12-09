@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { getMainDb } = require('../config/db');
 
 const MilestoneSchema = new mongoose.Schema({
   title: {
@@ -141,4 +142,4 @@ const ProjectSchema = new mongoose.Schema({
   }
 });
 
-module.exports = mongoose.model('Project', ProjectSchema);
+module.exports = getMainDb().model('Project', ProjectSchema);

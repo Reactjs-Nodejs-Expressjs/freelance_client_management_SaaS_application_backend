@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { getMainDb } = require('../config/db');
 
 const ContactSchema = new mongoose.Schema({
   name: {
@@ -41,4 +42,4 @@ const ContactSchema = new mongoose.Schema({
   }
 });
 
-module.exports = mongoose.model('Contact', ContactSchema);
+module.exports = getMainDb().model('Contact', ContactSchema);

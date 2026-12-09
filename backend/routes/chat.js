@@ -129,7 +129,7 @@ router.get('/history/:clientId', protect, async (req, res) => {
       filterQuery.isDeleted = { $ne: true };
     }
 
-    const messages = await Message.find(filterQuery).sort({ createdAt: 1 }).populate('sender', 'name role');
+    const messages = await Message.find(filterQuery).sort({ createdAt: 1 }).populate({ path: 'sender', select: 'name role', model: User });
 
     // Mark messages sent by partner to user as read
     if (req.user.role === 'admin') {
@@ -210,7 +210,7 @@ router.post('/send', protect, async (req, res) => {
             imageUrl: imageUrl || null
           });
 
-          const populated = await Message.findById(newMsg._id).populate('sender', 'name role');
+          const populated = await Message.findById(newMsg._id).populate({ path: 'sender', select: 'name role', model: User });
 
           // Send real-time Socket.IO notification to client
           if (io) {
@@ -245,7 +245,7 @@ router.post('/send', protect, async (req, res) => {
         imageUrl: imageUrl || null
       });
 
-      const populated = await Message.findById(newMsg._id).populate('sender', 'name role');
+      const populated = await Message.findById(newMsg._id).populate({ path: 'sender', select: 'name role', model: User });
 
       // Send real-time Socket.IO notification to all clients
       if (io) {
@@ -278,7 +278,7 @@ router.post('/send', protect, async (req, res) => {
       imageUrl: imageUrl || null
     });
 
-    const populated = await Message.findById(newMsg._id).populate('sender', 'name role');
+    const populated = await Message.findById(newMsg._id).populate({ path: 'sender', select: 'name role', model: User });
 
     // Send real-time Socket.IO notification
     if (io) {
@@ -329,7 +329,7 @@ router.post('/edit/:messageId', protect, async (req, res) => {
     message.edited = true;
     await message.save();
 
-    const populated = await Message.findById(message._id).populate('sender', 'name role');
+    const populated = await Message.findById(message._id).populate({ path: 'sender', select: 'name role', model: User });
     const io = req.app.get('socketio');
 
     // Broadcast edit event

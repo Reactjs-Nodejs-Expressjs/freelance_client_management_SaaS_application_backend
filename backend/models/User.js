@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { getUsersDb } = require('../config/db');
 const bcrypt = require('bcryptjs');
 
 const UserSchema = new mongoose.Schema({
@@ -105,4 +106,4 @@ UserSchema.methods.comparePassword = async function (enteredPassword) {
   return await bcrypt.compare(enteredPassword, this.password);
 };
 
-module.exports = mongoose.model('User', UserSchema);
+module.exports = getUsersDb().model('User', UserSchema);

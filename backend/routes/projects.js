@@ -20,14 +20,14 @@ router.get('/', protect, async (req, res) => {
       if (clientId && clientId !== 'undefined') filter.client = clientId;
       if (status && status !== 'all') filter.status = status;
       projects = await Project.find(filter)
-        .populate('client', 'name email company')
+        .populate({ path: 'client', select: 'name email company', model: User })
         .sort({ createdAt: -1 });
     } else {
       // Clients only see their own projects
       const clientFilter = { client: req.user._id };
       if (req.query.status && req.query.status !== 'all') clientFilter.status = req.query.status;
       projects = await Project.find(clientFilter)
-        .populate('client', 'name email company')
+        .populate({ path: 'client', select: 'name email company', model: User })
         .sort({ createdAt: -1 });
     }
 
@@ -63,7 +63,7 @@ router.get('/', protect, async (req, res) => {
 router.get('/public', async (req, res) => {
   try {
     const projects = await Project.find({ showcase: true })
-      .populate('client', 'name company')
+      .populate({ path: 'client', select: 'name company', model: User })
       .sort({ progress: -1 });
 
     const formatted = projects.map(p => ({
@@ -203,8 +203,8 @@ router.post('/', protect, admin, async (req, res) => {
 router.get('/:id', protect, async (req, res) => {
   try {
     const project = await Project.findById(req.params.id)
-      .populate('client', 'name email company phone')
-      .populate('messages.sender', 'name role');
+      .populate({ path: 'client', select: 'name email company phone', model: User })
+      .populate({ path: 'messages.sender', select: 'name role', model: User });
 
     if (!project) {
       return res.status(404).json({ error: 'Project not found' });
@@ -545,8 +545,8 @@ router.post('/:id/messages', protect, async (req, res) => {
 
     // Populate and return project
     const updatedProject = await Project.findById(req.params.id)
-      .populate('client', 'name email company phone')
-      .populate('messages.sender', 'name role');
+      .populate({ path: 'client', select: 'name email company phone', model: User })
+      .populate({ path: 'messages.sender', select: 'name role', model: User });
 
     return res.json(updatedProject);
   } catch (error) {

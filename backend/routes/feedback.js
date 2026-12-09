@@ -12,7 +12,7 @@ const Notification = require('../models/Notification');
 router.get('/project-info/:projectId', async (req, res) => {
   try {
     const project = await Project.findById(req.params.projectId)
-      .populate('client', 'name company');
+      .populate({ path: 'client', select: 'name company', model: User });
 
     if (!project) {
       return res.status(404).json({ error: 'Project not found' });
