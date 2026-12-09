@@ -62,6 +62,26 @@ const UserSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  upiId: {
+    type: String,
+    default: 'akhilthadaka1@ybl',
+    trim: true
+  },
+  razorpayEmail: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  razorpayKeyId: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  paypalEmail: {
+    type: String,
+    default: '',
+    trim: true
+  },
   registrationType: {
     type: String,
     enum: ['admin_created', 'self_registered'],

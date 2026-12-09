@@ -3,6 +3,7 @@ const path = require('path');
 const Payment = require('../models/Payment');
 const Project = require('../models/Project');
 const User = require('../models/User');
+const { buildPaymentScannerUrl } = require('./paymentScanner');
 
 const backendUrl = process.env.BACKEND_URL || 'http://localhost:5000';
 
@@ -547,12 +548,32 @@ const generateInvoiceFile = async (paymentId) => {
       <div class="payment-info-row">
         <div class="payment-info-left">
           <div class="section-label">PAYMENT INFORMATION</div>
-          <div class="payment-method-title">UPI Payment (GPay / PhonePe / Paytm)</div>
-          <div class="payment-method-desc">UPI ID: <span>akhilthadaka1@ybl</span></div>
+          ${(() => {
+            const upiId = (adminUser && adminUser.upiId) ? adminUser.upiId : 'akhilthadaka1@ybl';
+            const payType = payment.paymentType || '';
+            const payEmail = payment.paymentEmail || (payType === 'PayPal' ? adminUser?.paypalEmail : payType === 'Razorpay' ? adminUser?.razorpayEmail : '') || '';
+            if (payType === 'PayPal' && payEmail) {
+              return `<div class="payment-method-title">PayPal Payment</div><div class="payment-method-desc">PayPal Email: <span>${payEmail}</span></div>`;
+            }
+            if (payType === 'Razorpay' && payEmail) {
+              return `<div class="payment-method-title">Razorpay Payment</div><div class="payment-method-desc">Razorpay Email: <span>${payEmail}</span></div>`;
+            }
+            return `<div class="payment-method-title">UPI Payment (GPay / PhonePe / Paytm)</div><div class="payment-method-desc">UPI ID: <span>${upiId}</span></div>`;
+          })()}
         </div>
         <div class="payment-info-right">
           <div class="qr-code-container">
-            <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent('upi://pay?pa=akhilthadaka1@ybl&pn=' + adminCompany + '&cu=INR&am=' + payment.amount)}" alt="UPI QR Code" class="qr-code-img" />
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(
+              payment.scannerUrl || buildPaymentScannerUrl({
+                paymentType: payment.paymentType || 'UPI/GPay',
+                paymentEmail: payment.paymentEmail || (payment.paymentType === 'PayPal' ? adminUser?.paypalEmail : payment.paymentType === 'Razorpay' ? adminUser?.razorpayEmail : ''),
+                upiId: adminUser?.upiId,
+                amount: payment.amount,
+                currency: payment.currency,
+                projectName: payment.projectName,
+                companyName: adminCompany
+              })
+            )}" alt="Payment QR Code" class="qr-code-img" />
           </div>
         </div>
       </div>

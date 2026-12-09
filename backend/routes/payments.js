@@ -4,6 +4,7 @@ const { protect, admin } = require('../middleware/auth');
 const Payment = require('../models/Payment');
 const Project = require('../models/Project');
 const Notification = require('../models/Notification');
+const { buildPaymentScannerUrl } = require('../utils/paymentScanner');
 const User = require('../models/User');
 const Message = require('../models/Message');
 const fs = require('fs');
@@ -737,6 +738,9 @@ router.get('/', protect, async (req, res) => {
         isUsed: p.isUsed,
         screenshotUrl: p.screenshotUrl,
         note: p.note,
+        paymentType: p.paymentType || '',
+        paymentEmail: p.paymentEmail || '',
+        scannerUrl: p.scannerUrl || '',
         rejectReason: p.rejectReason || '',
         verificationStep: p.verificationStep,
         firstVerifiedAt: p.firstVerifiedAt,
@@ -794,6 +798,9 @@ router.get('/', protect, async (req, res) => {
         isUsed: p.isUsed,
         screenshotUrl: p.screenshotUrl,
         note: p.note,
+        paymentType: p.paymentType || '',
+        paymentEmail: p.paymentEmail || '',
+        scannerUrl: p.scannerUrl || '',
         rejectReason: p.rejectReason || '',
         firstVerifiedAt: p.firstVerifiedAt,
         secondVerifiedAt: p.secondVerifiedAt,
@@ -813,7 +820,7 @@ router.get('/', protect, async (req, res) => {
 // @desc    Request a payment (creates pending transaction with QR token)
 // @access  Private/Admin
 router.post('/', protect, admin, async (req, res) => {
-  const { projectId, amount, currency, note } = req.body;
+  const { projectId, amount, currency, note, paymentType, paymentEmail, scannerUrl } = req.body;
 
   try {
     if (!projectId || !amount) {
@@ -825,6 +832,36 @@ router.post('/', protect, admin, async (req, res) => {
       return res.status(404).json({ error: 'Project not found' });
     }
 
+    const adminUser = await User.findById(req.user._id);
+    const cleanType = typeof paymentType === 'string' ? paymentType.trim() : '';
+    const defaultEmail = cleanType === 'Razorpay'
+      ? (adminUser?.razorpayEmail || '')
+      : cleanType === 'PayPal'
+        ? (adminUser?.paypalEmail || '')
+        : '';
+    const cleanEmail = (typeof paymentEmail === 'string' && paymentEmail.trim())
+      ? paymentEmail.trim()
+      : defaultEmail;
+
+    if ((cleanType === 'Razorpay' || cleanType === 'PayPal') && !cleanEmail) {
+      return res.status(400).json({ error: `${cleanType} email is required` });
+    }
+
+    const effectiveCurrency = currency || 'INR';
+    const computedScannerUrl = (typeof scannerUrl === 'string' && scannerUrl.trim())
+      ? scannerUrl.trim()
+      : cleanType
+        ? buildPaymentScannerUrl({
+            paymentType: cleanType,
+            paymentEmail: cleanEmail,
+            upiId: adminUser?.upiId,
+            amount,
+            currency: effectiveCurrency,
+            projectName: project.name,
+            companyName: adminUser?.company
+          })
+        : '';
+
     // Generate unique QR Token
     const qrToken = `SBS-PAY-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
@@ -833,7 +870,10 @@ router.post('/', protect, admin, async (req, res) => {
       projectName: project.name,
       clientName: project.client ? project.client.name : 'Unknown Client',
       amount,
-      currency: currency || 'INR',
+      currency: effectiveCurrency,
+      paymentType: cleanType,
+      paymentEmail: cleanEmail,
+      scannerUrl: computedScannerUrl,
       note: note || '',
       qrToken,
       status: 'pending'
@@ -843,7 +883,7 @@ router.post('/', protect, admin, async (req, res) => {
     await Notification.create({
       user: project.client._id,
       title: 'New Payment Invoice Requested',
-      message: `Strategic Brand Solutions has requested a payment of ${currency} ${amount} for project "${project.name}". Please scan the QR code to proceed.`,
+      message: `Strategic Brand Solutions has requested a payment of ${effectiveCurrency} ${amount}${cleanType ? ` via ${cleanType}` : ''} for project "${project.name}". Please scan the QR code or use the payment gateway to proceed.`,
       category: 'general'
     });
 
@@ -854,6 +894,9 @@ router.post('/', protect, admin, async (req, res) => {
       clientName: payment.clientName,
       amount: payment.amount,
       currency: payment.currency,
+      paymentType: payment.paymentType,
+      paymentEmail: payment.paymentEmail,
+      scannerUrl: payment.scannerUrl,
       status: payment.status,
       qrToken: payment.qrToken,
       createdAt: payment.createdAt
@@ -868,7 +911,7 @@ router.post('/', protect, admin, async (req, res) => {
 // @desc    Admin manually records a payment for a project (instant verification and credit)
 // @access  Private/Admin
 router.post('/manual', protect, admin, async (req, res) => {
-  const { projectId, amount, paymentType, note, currency } = req.body;
+  const { projectId, amount, paymentType, note, currency, paymentEmail, scannerUrl } = req.body;
 
   try {
     if (!projectId || !amount || !paymentType) {
@@ -880,14 +923,46 @@ router.post('/manual', protect, admin, async (req, res) => {
       return res.status(404).json({ error: 'Project not found' });
     }
 
+    const adminUser = await User.findById(req.user._id);
+    const defaultEmail = paymentType === 'Razorpay'
+      ? (adminUser?.razorpayEmail || '')
+      : paymentType === 'PayPal'
+        ? (adminUser?.paypalEmail || '')
+        : '';
+    const cleanEmail = (typeof paymentEmail === 'string' && paymentEmail.trim())
+      ? paymentEmail.trim()
+      : defaultEmail;
+
+    if ((paymentType === 'Razorpay' || paymentType === 'PayPal') && !cleanEmail) {
+      return res.status(400).json({ error: `${paymentType} email is required` });
+    }
+
+    const effectiveCurrency = currency || project.currency || 'INR';
+    const computedScannerUrl = (typeof scannerUrl === 'string' && scannerUrl.trim())
+      ? scannerUrl.trim()
+      : buildPaymentScannerUrl({
+          paymentType,
+          paymentEmail: cleanEmail,
+          upiId: adminUser?.upiId,
+          amount,
+          currency: effectiveCurrency,
+          projectName: project.name,
+          companyName: adminUser?.company
+        });
+
+    const emailTag = cleanEmail ? ` (${cleanEmail})` : '';
+
     // Generate manual payment request and mark it fully verified instantly
     const payment = await Payment.create({
       project: projectId,
       projectName: project.name,
       clientName: project.client ? project.client.name : 'Unknown Client',
       amount: parseFloat(amount),
-      currency: currency || project.currency || 'INR',
-      note: `${paymentType} (Manual Payment)${note ? ` - ${note}` : ''}`,
+      currency: effectiveCurrency,
+      paymentType,
+      paymentEmail: cleanEmail,
+      scannerUrl: computedScannerUrl,
+      note: `${paymentType}${emailTag} (Manual Payment)${note ? ` - ${note}` : ''}`,
       status: 'verified',
       verificationStep: 2,
       secondVerifiedAt: new Date()
@@ -929,7 +1004,7 @@ router.post('/manual', protect, admin, async (req, res) => {
 // @desc    Client submits direct payment proof without an admin invoice request
 // @access  Private/Client
 router.post('/direct-submit', protect, async (req, res) => {
-  const { screenshotUrl, paymentType, note, amount, currency, projectId } = req.body;
+  const { screenshotUrl, paymentType, note, amount, currency, projectId, paymentEmail, scannerUrl } = req.body;
 
   try {
     if (!screenshotUrl || !paymentType || !amount) {
@@ -945,13 +1020,32 @@ router.post('/direct-submit', protect, async (req, res) => {
       clientProject = await Project.findOne({ client: req.user._id }).sort({ createdAt: -1 });
     }
 
+    const adminUser = await User.findOne({ role: 'admin' });
+    const cleanEmail = typeof paymentEmail === 'string' ? paymentEmail.trim() : '';
+    const effectiveCurrency = currency || 'INR';
+    const computedScannerUrl = (typeof scannerUrl === 'string' && scannerUrl.trim())
+      ? scannerUrl.trim()
+      : buildPaymentScannerUrl({
+          paymentType,
+          paymentEmail: cleanEmail,
+          upiId: adminUser?.upiId,
+          amount,
+          currency: effectiveCurrency,
+          projectName: clientProject?.name || 'Direct Payment',
+          companyName: adminUser?.company
+        });
+    const emailTag = cleanEmail ? ` (${cleanEmail})` : '';
+
     const payment = await Payment.create({
       project: clientProject?._id ?? null,
       projectName: clientProject?.name ?? 'Direct Payment',
       clientName: req.user.name,
       amount: parseFloat(amount),
-      currency: currency || 'INR',
-      note: `${paymentType}${note ? ` - ${note}` : ''} (Direct Payment - No Invoice Request)`,
+      currency: effectiveCurrency,
+      paymentType,
+      paymentEmail: cleanEmail,
+      scannerUrl: computedScannerUrl,
+      note: `${paymentType}${emailTag}${note ? ` - ${note}` : ''} (Direct Payment - No Invoice Request)`,
       status: 'submitted',
       screenshotUrl,
     });
@@ -960,7 +1054,6 @@ router.post('/direct-submit', protect, async (req, res) => {
     await generateInvoiceFile(payment._id);
 
     // Notify admin
-    const adminUser = await User.findOne({ role: 'admin' });
     if (adminUser) {
       await Notification.create({
         user: adminUser._id,
@@ -981,7 +1074,7 @@ router.post('/direct-submit', protect, async (req, res) => {
 // @desc    Client submits payment screenshot and proof
 // @access  Private
 router.post('/:id/submit', protect, async (req, res) => {
-  const { screenshotUrl, paymentType, note, amount } = req.body;
+  const { screenshotUrl, paymentType, note, amount, paymentEmail, scannerUrl } = req.body;
 
   try {
     if (!screenshotUrl || !paymentType) {
@@ -999,9 +1092,28 @@ router.post('/:id/submit', protect, async (req, res) => {
       return res.status(403).json({ error: 'Access denied to this payment' });
     }
 
+    const adminUser = await User.findOne({ role: 'admin' });
+    const cleanEmail = typeof paymentEmail === 'string' ? paymentEmail.trim() : '';
+    const effectiveAmount = amount ? parseFloat(amount) : payment.amount;
+    const computedScannerUrl = (typeof scannerUrl === 'string' && scannerUrl.trim())
+      ? scannerUrl.trim()
+      : buildPaymentScannerUrl({
+          paymentType,
+          paymentEmail: cleanEmail,
+          upiId: adminUser?.upiId,
+          amount: effectiveAmount,
+          currency: payment.currency,
+          projectName: payment.projectName,
+          companyName: adminUser?.company
+        });
+    const emailTag = cleanEmail ? ` (${cleanEmail})` : '';
+
     payment.status = 'submitted';
     payment.screenshotUrl = screenshotUrl;
-    payment.note = `${paymentType}${note ? ` - ${note}` : ''}`;
+    payment.paymentType = paymentType;
+    payment.paymentEmail = cleanEmail;
+    payment.scannerUrl = computedScannerUrl;
+    payment.note = `${paymentType}${emailTag}${note ? ` - ${note}` : ''}`;
     if (amount) payment.amount = amount;
 
     await payment.save();
@@ -1018,7 +1130,6 @@ router.post('/:id/submit', protect, async (req, res) => {
     await project.save();
 
     // Send dashboard notification to admin
-    const adminUser = await User.findOne({ role: 'admin' });
     if (adminUser) {
       await Notification.create({
         user: adminUser._id,

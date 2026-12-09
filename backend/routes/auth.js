@@ -84,7 +84,11 @@ router.get('/me', protect, async (req, res) => {
       rejectedPaymentsExpiryHours: user.rejectedPaymentsExpiryHours,
       logoUrl: user.logoUrl,
       logoText: user.logoText,
-      address: user.address || ''
+      address: user.address || '',
+      upiId: user.upiId || 'akhilthadaka1@ybl',
+      razorpayEmail: user.razorpayEmail || '',
+      razorpayKeyId: user.razorpayKeyId || '',
+      paypalEmail: user.paypalEmail || ''
     });
   } catch (error) {
     console.error(error);
@@ -109,7 +113,11 @@ router.get('/admin-info', protect, async (req, res) => {
       photoUrl: adminUser.photoUrl,
       logoUrl: adminUser.logoUrl,
       logoText: adminUser.logoText,
-      address: adminUser.address || ''
+      address: adminUser.address || '',
+      upiId: adminUser.upiId || 'akhilthadaka1@ybl',
+      razorpayEmail: adminUser.razorpayEmail || '',
+      razorpayKeyId: adminUser.razorpayKeyId || '',
+      paypalEmail: adminUser.paypalEmail || ''
     });
   } catch (error) {
     console.error(error);
@@ -179,7 +187,20 @@ router.patch('/profile', protect, async (req, res) => {
     const user = await User.findById(req.user._id);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
-    const { name, company, phone, photoUrl, rejectedPaymentsExpiryHours, logoUrl, logoText, address } = req.body;
+    const {
+      name,
+      company,
+      phone,
+      photoUrl,
+      rejectedPaymentsExpiryHours,
+      logoUrl,
+      logoText,
+      address,
+      upiId,
+      razorpayEmail,
+      razorpayKeyId,
+      paypalEmail
+    } = req.body;
     if (name) user.name = name;
     if (company !== undefined) user.company = company;
     if (phone !== undefined) user.phone = phone;
@@ -188,6 +209,10 @@ router.patch('/profile', protect, async (req, res) => {
     if (logoUrl !== undefined) user.logoUrl = logoUrl;
     if (logoText !== undefined) user.logoText = logoText;
     if (address !== undefined) user.address = address;
+    if (upiId !== undefined) user.upiId = upiId;
+    if (razorpayEmail !== undefined) user.razorpayEmail = razorpayEmail;
+    if (razorpayKeyId !== undefined) user.razorpayKeyId = razorpayKeyId;
+    if (paypalEmail !== undefined) user.paypalEmail = paypalEmail;
 
     await user.save();
 
@@ -217,7 +242,11 @@ router.patch('/profile', protect, async (req, res) => {
       rejectedPaymentsExpiryHours: user.rejectedPaymentsExpiryHours,
       logoUrl: user.logoUrl,
       logoText: user.logoText,
-      address: user.address || ''
+      address: user.address || '',
+      upiId: user.upiId || 'akhilthadaka1@ybl',
+      razorpayEmail: user.razorpayEmail || '',
+      razorpayKeyId: user.razorpayKeyId || '',
+      paypalEmail: user.paypalEmail || ''
     });
   } catch (error) {
     console.error(error);

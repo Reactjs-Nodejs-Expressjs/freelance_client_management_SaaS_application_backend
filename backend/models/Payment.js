@@ -46,6 +46,19 @@ const PaymentSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  paymentType: {
+    type: String,
+    default: ''
+  },
+  paymentEmail: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  scannerUrl: {
+    type: String,
+    default: ''
+  },
   verificationStep: {
     type: Number,
     enum: [0, 1, 2],
