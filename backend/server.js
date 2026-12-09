@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const mongoose = require('mongoose');
 const connectDB = require('./config/db');
 const path = require('path');
 const fs = require('fs');
@@ -16,9 +17,44 @@ connectDB();
 
 const app = express();
 
-// Middleware
-app.use(cors());
+// CORS configuration (must be first so preflight & error responses include ACAO headers)
+const corsOptions = {
+  origin: (origin, callback) => {
+    callback(null, origin || true);
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-amount'],
+  optionsSuccessStatus: 204
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(express.json());
+
+// Health check endpoint (does not require DB)
+app.get('/api/health', (req, res) => {
+  const states = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };
+  return res.json({
+    status: 'ok',
+    dbState: states[mongoose.connection.readyState] || 'unknown',
+    readyState: mongoose.connection.readyState
+  });
+});
+
+// Ensure MongoDB is connected before handling API routes (prevents 10s buffering timeouts)
+app.use('/api', async (req, res, next) => {
+  if (req.method === 'OPTIONS' || req.path === '/health') return next();
+  if (mongoose.connection.readyState !== 1) {
+    await connectDB();
+  }
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      error: 'Database connection unavailable. Please verify MONGO_URI and MongoDB network access.'
+    });
+  }
+  return next();
+});
 
 // Serve uploads static folder
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
@@ -182,6 +218,13 @@ app.use('/api/home-cards', require('./routes/homeCards'));
 // Default root route
 app.get('/', (req, res) => {
   res.send('Strategic Brand Solutions API is running...');
+});
+
+// Global error handler (preserves CORS headers on unexpected errors)
+app.use((err, req, res, next) => {
+  console.error('Unhandled API error:', err);
+  if (res.headersSent) return next(err);
+  return res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
 });
 
 // Port & Server configuration with WebSocket Support
