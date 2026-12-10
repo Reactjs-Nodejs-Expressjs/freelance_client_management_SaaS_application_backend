@@ -109,8 +109,7 @@ router.get('/history/:clientId', protect, async (req, res) => {
       partnerId = adminUser._id;
     }
 
-    const mongoose = require('mongoose');
-    if (!mongoose.Types.ObjectId.isValid(partnerId)) {
+    if (!partnerId || typeof partnerId !== 'string' || !partnerId.trim()) {
       return res.json({ data: [] });
     }
 

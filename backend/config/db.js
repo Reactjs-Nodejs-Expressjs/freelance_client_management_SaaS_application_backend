@@ -1,65 +1,71 @@
-const mongoose = require('mongoose');
+const path = require('path');
+const dotenv = require('dotenv');
+const { collection, getDocsFromServer, limit, query } = require('firebase/firestore');
+const { firestore, isAdminSdk, adminInitError, projectId } = require('./firebase');
+const { enableFallback, isFallbackActive, getLastFirestoreError } = require('../utils/firestoreModel');
 
-const DB_NAMES = {
-  main: process.env.DB_MAIN || 'strategic-brand-solutions',
-  users: process.env.DB_USERS || 'strategic-users',
-  analytics: process.env.DB_ANALYTICS || 'strategic-analytics',
-  logs: process.env.DB_LOGS || 'strategic-logs',
-};
+dotenv.config({ path: path.join(__dirname, '..', '.env') });
+dotenv.config();
 
+let dbReady = false;
 let connectionPromise = null;
 
-const getMongoUri = () => {
-  return (
-    process.env.MONGODB_URI ||
-    process.env.MONGO_URI ||
-    `mongodb://localhost:27017/${DB_NAMES.main}`
-  );
-};
-
 const connectDB = async () => {
-  if (mongoose.connection.readyState === 1) {
-    return mongoose.connection;
-  }
-  if (connectionPromise) {
-    return connectionPromise;
+  if (dbReady) return firestore;
+  if (connectionPromise) return connectionPromise;
+
+  if (adminInitError) {
+    console.warn(`[Firebase Admin SDK] ${adminInitError}`);
   }
 
-  const uri = getMongoUri();
-  if (!process.env.MONGODB_URI && !process.env.MONGO_URI && process.env.NODE_ENV === 'production') {
-    console.error('WARNING: MONGODB_URI / MONGO_URI is not set in production environment.');
-  }
+  const checkPromise = Promise.race([
+    isAdminSdk
+      ? firestore.collection('users').limit(1).get()
+      : getDocsFromServer(query(collection(firestore, 'users'), limit(1))),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore server check timed out')), 4000)),
+  ]);
 
-  connectionPromise = mongoose
-    .connect(uri, {
-      dbName: DB_NAMES.main,
-      serverSelectionTimeoutMS: 10000,
-    })
-    .then((conn) => {
-      console.log(`MongoDB Connected: ${conn.connection.host}`);
-      return conn.connection;
+  connectionPromise = checkPromise
+    .then(() => {
+      dbReady = true;
+      console.log(
+        `Cloud Firestore Connected (${isAdminSdk ? 'Firebase Admin SDK' : 'Firebase Client SDK'}): ${projectId || 'unknown'}`
+      );
+      return firestore;
     })
     .catch((error) => {
-      console.error(`Database connection error: ${error.message}`);
-      connectionPromise = null;
-      return null;
+      enableFallback(error);
+      dbReady = true;
+      return firestore;
     });
 
   return connectionPromise;
 };
 
-const getDb = (dbName) => mongoose.connection.useDb(dbName, { useCache: true });
-const getMainDb = () => getDb(DB_NAMES.main);
-const getUsersDb = () => getDb(DB_NAMES.users);
-const getAnalyticsDb = () => getDb(DB_NAMES.analytics);
-const getLogsDb = () => getDb(DB_NAMES.logs);
+const isDbReady = () => dbReady;
+
+const getDbStatus = () => {
+  const fallbackActive = isFallbackActive();
+  const firestoreConnected = dbReady && !fallbackActive;
+  const activeDb = fallbackActive
+    ? 'local-json-fallback'
+    : isAdminSdk
+    ? 'cloud-firestore-admin'
+    : 'cloud-firestore-client';
+
+  return {
+    activeDb,
+    firestoreConnected,
+    fallbackActive,
+    isAdminSdk,
+    adminInitError: adminInitError || null,
+    firestoreError: getLastFirestoreError() || null,
+    projectId: projectId || null,
+  };
+};
 
 module.exports = connectDB;
 module.exports.connectDB = connectDB;
-module.exports.DB_NAMES = DB_NAMES;
-module.exports.getMongoUri = getMongoUri;
-module.exports.getDb = getDb;
-module.exports.getMainDb = getMainDb;
-module.exports.getUsersDb = getUsersDb;
-module.exports.getAnalyticsDb = getAnalyticsDb;
-module.exports.getLogsDb = getLogsDb;
+module.exports.isDbReady = isDbReady;
+module.exports.getDbStatus = getDbStatus;
+module.exports.firestore = firestore;

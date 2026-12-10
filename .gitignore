@@ -4,6 +4,8 @@ frontend/
 # Backend dependencies & environment
 backend/node_modules/
 backend/.env
+backend/config/*serviceAccount*.json
+backend/data/firestore-fallback*.json
 
 # Local upload directories
 # backend/uploads/

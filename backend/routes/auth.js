@@ -27,11 +27,6 @@ router.post('/login', async (req, res) => {
     const user = await User.findOne({ email: normalizedEmail });
 
     if (user && (await user.comparePassword(password))) {
-      // Verify role matches selection if provided
-      if (role && user.role !== role) {
-        return res.status(401).json({ error: `User is not registered as ${role === 'admin' ? 'an Admin' : 'a Client'}` });
-      }
-
       // If user is client, create login activity notification for admin
       if (user.role === 'client') {
         const adminUser = await User.findOne({ role: 'admin' });

@@ -1,33 +1,14 @@
-const mongoose = require('mongoose');
-const { getLogsDb } = require('../config/db');
+const { createFirestoreModel } = require('../utils/firestoreModel');
 
-const NotificationSchema = new mongoose.Schema({
-  user: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true
+const Notification = createFirestoreModel('Notification', 'notifications', {
+  defaults: {
+    isRead: false,
+    category: 'general',
+    createdAt: () => new Date(),
   },
-  title: {
-    type: String,
-    required: true
+  refs: {
+    user: 'User',
   },
-  message: {
-    type: String,
-    required: true
-  },
-  isRead: {
-    type: Boolean,
-    default: false
-  },
-  category: {
-    type: String,
-    enum: ['general', 'login_activity', 'chat'],
-    default: 'general'
-  },
-  createdAt: {
-    type: Date,
-    default: Date.now
-  }
 });
 
-module.exports = getLogsDb().model('Notification', NotificationSchema);
+module.exports = Notification;

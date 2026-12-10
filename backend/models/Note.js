@@ -1,44 +1,15 @@
-const mongoose = require('mongoose');
-const { getMainDb } = require('../config/db');
+const { createFirestoreModel } = require('../utils/firestoreModel');
 
-const NoteSchema = new mongoose.Schema({
-  title: {
-    type: String,
-    required: true
+const Note = createFirestoreModel('Note', 'notes', {
+  defaults: {
+    author: 'Admin',
+    date: () => new Date(),
+    isImportant: false,
+    popupTarget: 'none',
+    attachments: [],
+    category: 'works',
+    createdAt: () => new Date(),
   },
-  content: {
-    type: String,
-    required: true
-  },
-  author: {
-    type: String,
-    default: 'Admin'
-  },
-  date: {
-    type: Date,
-    default: Date.now
-  },
-  isImportant: {
-    type: Boolean,
-    default: false
-  },
-  popupTarget: {
-    type: String,
-    enum: ['none', 'admin', 'client', 'both'],
-    default: 'none'
-  },
-  attachments: [{
-    type: String
-  }],
-  category: {
-    type: String,
-    enum: ['tasks', 'works', 'social', 'archive', 'priority', 'personal', 'business'],
-    default: 'works'
-  },
-  createdAt: {
-    type: Date,
-    default: Date.now
-  }
 });
 
-module.exports = getMainDb().model('Note', NoteSchema);
+module.exports = Note;

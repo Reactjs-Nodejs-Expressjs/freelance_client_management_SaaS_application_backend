@@ -1,109 +1,40 @@
-const mongoose = require('mongoose');
-const { getUsersDb } = require('../config/db');
 const bcrypt = require('bcryptjs');
+const { createFirestoreModel } = require('../utils/firestoreModel');
 
-const UserSchema = new mongoose.Schema({
-  name: {
-    type: String,
-    required: true
+const User = createFirestoreModel('User', 'users', {
+  defaults: {
+    plainPassword: '',
+    role: 'client',
+    company: '',
+    phone: '',
+    photoUrl: '',
+    isLiveWorking: false,
+    chatDisabled: false,
+    rejectedPaymentsExpiryHours: 24,
+    logoUrl: '',
+    logoText: 'Strategic Brand',
+    address: '',
+    upiId: 'akhilthadaka1@ybl',
+    razorpayEmail: '',
+    razorpayKeyId: '',
+    paypalEmail: '',
+    registrationType: 'admin_created',
+    createdAt: () => new Date(),
   },
-  email: {
-    type: String,
-    required: true,
-    unique: true,
-    lowercase: true,
-    trim: true
+  lowercase: ['email'],
+  trim: ['email', 'upiId', 'razorpayEmail', 'razorpayKeyId', 'paypalEmail'],
+  preSave: async function () {
+    if (!this.isModified('password')) return;
+    if (this.password && !String(this.password).startsWith('$2')) {
+      const salt = await bcrypt.genSalt(10);
+      this.password = await bcrypt.hash(this.password, salt);
+    }
   },
-  password: {
-    type: String,
-    required: true
+  methods: {
+    comparePassword: async function (enteredPassword) {
+      return await bcrypt.compare(enteredPassword, this.password);
+    },
   },
-  plainPassword: {
-    type: String,
-    default: ''
-  },
-  role: {
-    type: String,
-    enum: ['admin', 'client'],
-    default: 'client'
-  },
-  company: {
-    type: String,
-    default: ''
-  },
-  phone: {
-    type: String,
-    default: ''
-  },
-  photoUrl: {
-    type: String,
-    default: ''
-  },
-  isLiveWorking: {
-    type: Boolean,
-    default: false
-  },
-  chatDisabled: {
-    type: Boolean,
-    default: false
-  },
-  rejectedPaymentsExpiryHours: {
-    type: Number,
-    default: 24 // default 24 hours (1 day)
-  },
-  logoUrl: {
-    type: String,
-    default: ''
-  },
-  logoText: {
-    type: String,
-    default: 'Strategic Brand'
-  },
-  address: {
-    type: String,
-    default: ''
-  },
-  upiId: {
-    type: String,
-    default: 'akhilthadaka1@ybl',
-    trim: true
-  },
-  razorpayEmail: {
-    type: String,
-    default: '',
-    trim: true
-  },
-  razorpayKeyId: {
-    type: String,
-    default: '',
-    trim: true
-  },
-  paypalEmail: {
-    type: String,
-    default: '',
-    trim: true
-  },
-  registrationType: {
-    type: String,
-    enum: ['admin_created', 'self_registered'],
-    default: 'admin_created'
-  },
-  createdAt: {
-    type: Date,
-    default: Date.now
-  }
 });
 
-// Hash password before saving
-UserSchema.pre('save', async function () {
-  if (!this.isModified('password')) return;
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
-});
-
-// Compare password method
-UserSchema.methods.comparePassword = async function (enteredPassword) {
-  return await bcrypt.compare(enteredPassword, this.password);
-};
-
-module.exports = getUsersDb().model('User', UserSchema);
+module.exports = User;

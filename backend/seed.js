@@ -1,5 +1,5 @@
-const mongoose = require('mongoose');
 const dotenv = require('dotenv');
+const { connectDB } = require('./config/db');
 const User = require('./models/User');
 const Project = require('./models/Project');
 const Payment = require('./models/Payment');
@@ -9,8 +9,11 @@ dotenv.config();
 
 const seedData = async () => {
   try {
-    await mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/strategic-brand-solutions');
-    console.log('MongoDB Connected for Seeding...');
+    const db = await connectDB();
+    if (!db) {
+      throw new Error('Could not connect to Firebase Firestore');
+    }
+    console.log('Firebase Firestore Connected for Seeding...');
 
     // Clear existing data
     await User.deleteMany({});

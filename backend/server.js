@@ -1,16 +1,17 @@
+const path = require('path');
+const dotenv = require('dotenv');
+
+// Load environment variables before importing DB/models
+dotenv.config({ path: path.join(__dirname, '.env') });
+dotenv.config();
+
 const express = require('express');
 const cors = require('cors');
-const dotenv = require('dotenv');
-const mongoose = require('mongoose');
-const connectDB = require('./config/db');
-const path = require('path');
+const { connectDB, isDbReady, getDbStatus } = require('./config/db');
 const fs = require('fs');
 const multer = require('multer');
 const { protect } = require('./middleware/auth');
 
-// Load environment variables
-dotenv.config({ path: path.join(__dirname, '.env') });
-dotenv.config();
 const backendUrl = process.env.BACKEND_URL || 'http://localhost:5000';
 
 // Connect to Database
@@ -33,25 +34,28 @@ app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 app.use(express.json());
 
-// Health check endpoint (does not require DB)
+// Health check endpoint (reports actual active database & Firestore status)
 app.get('/api/health', (req, res) => {
-  const states = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };
+  const ready = isDbReady();
+  const dbStatus = getDbStatus();
   return res.json({
     status: 'ok',
-    dbState: states[mongoose.connection.readyState] || 'unknown',
-    readyState: mongoose.connection.readyState
+    db: dbStatus.activeDb,
+    dbState: dbStatus.firestoreConnected ? 'connected' : 'fallback',
+    readyState: ready ? 1 : 0,
+    ...dbStatus,
   });
 });
 
-// Ensure MongoDB is connected before handling API routes (prevents 10s buffering timeouts)
+// Ensure Firebase Firestore is connected before handling API routes
 app.use('/api', async (req, res, next) => {
   if (req.method === 'OPTIONS' || req.path === '/health') return next();
-  if (mongoose.connection.readyState !== 1) {
+  if (!isDbReady()) {
     await connectDB();
   }
-  if (mongoose.connection.readyState !== 1) {
+  if (!isDbReady()) {
     return res.status(503).json({
-      error: 'Database connection unavailable. Please verify MONGODB_URI and MongoDB network access.'
+      error: 'Firebase Firestore connection unavailable. Please verify Firebase config and network access.'
     });
   }
   return next();

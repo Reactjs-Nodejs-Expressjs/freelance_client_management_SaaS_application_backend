@@ -1,35 +1,15 @@
-const mongoose = require('mongoose');
-const { getMainDb } = require('../config/db');
+const { createFirestoreModel } = require('../utils/firestoreModel');
 
-const ScheduleSchema = new mongoose.Schema({
-  title: {
-    type: String,
-    required: true
+const Schedule = createFirestoreModel('Schedule', 'schedules', {
+  defaults: {
+    description: '',
+    projects: [],
+    color: '#3b82f6',
+    createdAt: () => new Date(),
   },
-  description: {
-    type: String,
-    default: ''
+  refs: {
+    projects: 'Project',
   },
-  startDate: {
-    type: Date,
-    required: true
-  },
-  endDate: {
-    type: Date,
-    required: true
-  },
-  projects: [{
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Project'
-  }],
-  color: {
-    type: String,
-    default: '#3b82f6' // Default tailwind blue
-  },
-  createdAt: {
-    type: Date,
-    default: Date.now
-  }
 });
 
-module.exports = getMainDb().model('Schedule', ScheduleSchema);
+module.exports = Schedule;
